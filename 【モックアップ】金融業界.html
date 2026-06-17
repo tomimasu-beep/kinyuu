@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>金融業界向け LINE DX モックアップ (決済＆マイページ 完全統合版)</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              main: '#0f172a',      
+              mainLight: '#f1f5f9',
+              accent: '#3b82f6',    
+              warning: '#f59e0b',   
+              danger: '#dc2626',    
+              safe: '#10b981',      
+              gold: '#ca8a04',      
+            },
+            line: {
+              bg: '#849BB4',
+              green: '#06C755',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; margin: 0; padding: 0; background-color: #f3f4f6; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+    @keyframes slide-up { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .animate-slide-up { animation: slide-up 0.4s ease-out forwards; }
+    @keyframes bounce-in { 0% { transform: translateY(-20px); opacity: 0; } 60% { transform: translateY(4px); opacity: 1; } 100% { transform: translateY(0); } }
+    .animate-bounce-in { animation: bounce-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    .line-msg { white-space: pre-line; }
+    
+    #loading-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f3f4f6; color: #4b5563; }
+    .spinner { border: 4px solid #e5e7eb; border-top: 4px solid #0f172a; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 16px; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  
+  <div id="root">
+    <div id="loading-screen">
+      <div class="spinner"></div>
+      <p style="font-weight: bold;">モックアップを読み込み中...</p>
+    </div>
+  </div>
+
+  <script type="text/babel">
+    const { useState } = React;
+    const { createRoot } = ReactDOM;
+
+    // --- アイコンコンポーネント群 ---
+    const Icon = ({ name, size = 24, className = '' }) => (
+      <i className={`fa-solid fa-${name} ${className}`} style={{ fontSize: size, width: size, textAlign: 'center' }}></i>
+    );
+    const ArrowLeft = (props) => <Icon name="arrow-left" {...props} />;
+    const Search = (props) => <Icon name="search" {...props} />;
+    const Menu = (props) => <Icon name="bars" {...props} />;
+    const ChevronRight = (props) => <Icon name="chevron-right" {...props} />;
+    const ChevronDown = (props) => <Icon name="chevron-down" {...props} />;
+    const Check = (props) => <Icon name="check" {...props} />;
+    const X = (props) => <Icon name="xmark" {...props} />;
+    const Wallet = (props) => <Icon name="wallet" {...props} />;
+    const CreditCard = (props) => <Icon name="credit-card" {...props} />;
+    const AlertTriangle = (props) => <Icon name="triangle-exclamation" {...props} />;
+    const TrendingUp = (props) => <Icon name="arrow-trend-up" {...props} />;
+    const Bell = (props) => <Icon name="bell" {...props} />;
+    const Send = (props) => <Icon name="paper-plane" {...props} />;
+    const UserCircle = (props) => <Icon name="circle-user" {...props} />;
+    const PieChart = (props) => <Icon name="chart-pie" {...props} />;
+    const FileText = (props) => <Icon name="file-lines" {...props} />;
+    const CheckCircle2 = (props) => <Icon name="circle-check" {...props} />;
+    const Building2 = (props) => <Icon name="building" {...props} />;
+    const Landmark = (props) => <Icon name="building-columns" {...props} />;
+    const LineChart = (props) => <Icon name="chart-line" {...props} />;
+    const Receipt = (props) => <Icon name="receipt" {...props} />;
+    const History = (props) => <Icon name="clock-rotate-left" {...props} />;
+    const ArrowDownToLine = (props) => <Icon name="arrow-down" {...props} />;
+    const ArrowUpFromLine = (props) => <Icon name="arrow-up" {...props} />;
+    const Award = (props) => <Icon name="award" {...props} />;
+    const HelpCircle = (props) => <Icon name="circle-question" {...props} />;
+    const Gift = (props) => <Icon name="gift" {...props} />;
+    const Smartphone = (props) => <Icon name="mobile-screen-button" {...props} />;
+    const RefreshCw = (props) => <Icon name="arrows-rotate" {...props} />;
+    const Calculator = (props) => <Icon name="calculator" {...props} />;
+    const UserPlus = (props) => <Icon name="user-plus" {...props} />;
+
+    // ============================================================
+    // 共通UIコンポーネント
+    // ============================================================
+    function AccountAvatar({ icon = <Building2 size={24} className="text-white" />, color = "bg-brand-main" }) {
+      return (
+        <div className={`w-10 h-10 rounded-full ${color} flex items-center justify-center shrink-0 shadow-sm border-2 border-white/30`}>
+          {icon}
+        </div>
+      );
+    }
+
+    function LineHeader({ title = "金融サービス", onBack }) {
+      return (
+        <header className="bg-white/95 backdrop-blur-sm px-4 pt-12 pb-3 flex items-center justify-between text-gray-800 shadow-sm z-10 sticky top-0">
+          <div className="flex items-center gap-3">
+            <ArrowLeft size={24} className="text-gray-600 cursor-pointer" onClick={onBack} />
+            <h1 className="font-bold text-[17px]">{title}</h1>
+          </div>
+          <div className="flex items-center gap-4 text-gray-600">
+            <Search size={22} />
+            <Menu size={24} />
+          </div>
+        </header>
+      );
+    }
+
+    function BubbleOther({ children, time, title="金融サービス" }) {
+      return (
+        <div className="flex items-start gap-2 mt-3 animate-slide-up">
+          <AccountAvatar />
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-white/90 font-medium ml-1">{title}</span>
+            <div className="bg-white rounded-2xl rounded-tl-none p-4 shadow-sm max-w-[260px]">
+              {children}
+            </div>
+          </div>
+          {time && <div className="text-[11px] text-white/80 self-end mb-1">{time}</div>}
+        </div>
+      );
+    }
+
+    function DateDivider({ label = '今日' }) {
+      return (
+        <div className="flex justify-center my-4">
+          <span className="bg-black/20 text-white text-xs font-medium px-4 py-1.5 rounded-full">{label}</span>
+        </div>
+      );
+    }
+
+    function TalkFooter() {
+      return (
+        <footer className="bg-white p-3 flex items-center gap-3 border-t border-gray-100 z-10 sticky bottom-0">
+          <div className="bg-gray-100 flex-1 rounded-full h-10 px-4 flex items-center text-gray-400 text-sm">メッセージを入力</div>
+          <Send size={22} className="text-line-green" />
+        </footer>
+      );
+    }
+
+    function FlexCard({ headerColor, headerIcon, headerTitle, title, desc, details = [], buttonText, onButton, buttonColor = "bg-brand-main" }) {
+      return (
+        <div className="flex items-start gap-2 mt-3 animate-slide-up">
+          <AccountAvatar />
+          <div className="flex flex-col gap-1 w-full max-w-[270px]">
+            <span className="text-xs text-white/90 font-medium ml-1">公式アカウント</span>
+            <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-200">
+              <div className={`${headerColor} text-white text-[13px] font-bold px-3 py-2 flex items-center gap-2`}>
+                {headerIcon} {headerTitle}
+              </div>
+              <div className="p-4">
+                <h3 className="font-bold text-gray-800 text-[15px] mb-2">{title}</h3>
+                <p className="text-xs text-gray-600 leading-relaxed mb-4">{desc}</p>
+                {details.length > 0 && (
+                  <div className="border-t border-gray-100 pt-3 mb-4 space-y-1.5">
+                    {details.map((d, i) => (
+                      <div key={i} className="flex justify-between items-end">
+                        <span className="text-[11px] text-gray-500">{d.label}</span>
+                        <span className={`text-[13px] font-bold ${d.valColor || 'text-gray-800'}`}>{d.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {buttonText && (
+                  <button onClick={onButton} className={`w-full ${buttonColor} text-white font-bold py-3 rounded-lg text-[13px] transition-colors active:scale-95 shadow-sm`}>
+                    {buttonText}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================
+    // ★ 追加コンポーネント：2パターンの認証ルート ★
+    // ============================================================
+
+    // パターンA：WEB本人確認 (簡易認証)
+    function ScreenAuthWeb({ title, onNext }) {
+      const [phone, setPhone] = useState('090-1234-5678');
+      const [birth, setBirth] = useState('19800101');
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center justify-center bg-brand-main shadow-sm sticky top-0 z-30">
+            <h1 className="font-bold text-white text-sm">ご本人確認</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-5 pb-20">
+            <p className="text-sm font-bold text-gray-700 mb-4 leading-relaxed">
+              プライバシー保護のため、{title}にご登録されているお客様情報を入力してください。
+            </p>
+            <div className="bg-white p-5 border border-gray-200 rounded-xl shadow-sm space-y-5">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">ご登録の電話番号</label>
+                <input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} className="w-full border-2 border-gray-300 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand-main" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">生年月日（西暦8桁）</label>
+                <input type="text" value={birth} onChange={e=>setBirth(e.target.value)} className="w-full border-2 border-gray-300 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand-main" />
+              </div>
+            </div>
+            <button onClick={onNext} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-xl shadow-md mt-6 active:scale-95 transition-transform">
+              次へ（認証して進む）
+            </button>
+          </main>
+        </div>
+      );
+    }
+
+    // パターンB-1：LINE友だち追加画面
+    function ScreenAddFriend({ title, icon, onAdd }) {
+      return (
+        <div className="flex flex-col h-full bg-white animate-fade-in">
+          <header className="px-4 pt-12 pb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ArrowLeft size={24} className="text-gray-600" />
+              <span className="font-bold text-gray-800 text-[17px]">{title}</span>
+            </div>
+            <div className="flex items-center gap-4 text-gray-600"><Search size={22} /><Menu size={24} /></div>
+          </header>
+          <main className="flex-1 flex flex-col items-center pt-8 px-6">
+            <div className="w-24 h-24 bg-brand-main rounded-full flex items-center justify-center shadow-md mb-6">{icon}</div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-6">{title}</h2>
+            <p className="text-center text-sm text-gray-700 leading-relaxed mb-8 bg-gray-100 p-4 rounded-xl w-full border border-gray-200">
+              公式アカウントを友だち追加して、<br/>LINEからカンタンにお手続きや<br/>便利なお知らせを受け取りましょう。
+            </p>
+            <div className="w-full max-w-[200px]">
+              <button onClick={onAdd} className="w-full bg-line-green text-white font-bold text-lg py-4 rounded-2xl shadow-lg flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform">
+                <UserPlus size={28} /><span>追加する</span>
+              </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // パターンB-2：会員連携フォーム (ID + メールアドレス)
+    function ScreenAuthID({ title, labelId, onComplete }) {
+      const [userId, setUserId] = useState('12345678');
+      const [email, setEmail] = useState('sample@example.com');
+      const [done, setDone] = useState(false);
+
+      const handleSubmit = () => {
+        setDone(true);
+        setTimeout(() => onComplete(), 1500);
+      };
+
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in">
+          <header className="bg-brand-main px-4 pt-12 pb-3 flex items-center justify-between shadow-sm sticky top-0 z-30">
+            <h1 className="font-bold text-white text-base w-full text-center">会員連携</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-5">
+            <div className="bg-white border border-gray-200 rounded-xl p-4 mb-6 shadow-sm">
+              <p className="text-sm text-brand-main font-bold mb-1">{title} ユーザー認証</p>
+              <p className="text-xs text-gray-600 leading-relaxed">ご登録の「{labelId}」と「メールアドレス」を入力してLINEアカウントと連携してください。</p>
+            </div>
+            {!done ? (
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-2">{labelId} <span className="text-red-500">*</span></label>
+                  <input type="text" value={userId} onChange={e => setUserId(e.target.value)} className="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-base outline-none focus:border-brand-main" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-2">メールアドレス <span className="text-red-500">*</span></label>
+                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-base outline-none focus:border-brand-main" />
+                </div>
+                <button onClick={handleSubmit} className="w-full bg-brand-main text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-transform text-lg mt-4">
+                  連携する
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-16 animate-bounce-in">
+                <div className="w-20 h-20 bg-line-green rounded-full flex items-center justify-center mb-4 shadow-lg">
+                  <Check size={40} className="text-white" />
+                </div>
+                <p className="text-xl font-bold text-gray-800 mb-2">連携完了！</p>
+                <p className="text-sm text-gray-500">ご契約情報を確認しました</p>
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    // ============================================================
+    // 【第1部：通知メッセージ（トーク画面）】
+    // ============================================================
+
+    // 1. 消費者金融
+    function ScreenCFNotice({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプルファイナンス" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider />
+            <FlexCard 
+              headerColor="bg-slate-600" headerIcon={<FileText size={16}/>} headerTitle="ご案内"
+              title="ご利用代金のお支払いについて"
+              desc="いつもご利用いただきありがとうございます。お支払い予定日を過ぎておりますので、ご確認をお願いいたします。"
+              details={[
+                { label: "ご請求金額", value: "30,000円", valColor: "text-lg text-slate-800" },
+                { label: "お支払期日", value: "2026年6月10日", valColor: "text-red-600" }
+              ]}
+              buttonText="お支払い手続きへ進む" onButton={onNext} buttonColor="bg-brand-main"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    // 2. クレジットカード
+    function ScreenCCError({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプルカード" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider />
+            <FlexCard 
+              headerColor="bg-brand-warning" headerIcon={<AlertTriangle size={16}/>} headerTitle="重要なお知らせ"
+              title="お引き落とし結果のお知らせ"
+              desc="昨日のお引き落とし日に、ご指定の口座からお振替ができませんでした。（残高不足等）"
+              details={[
+                { label: "不足金額", value: "50,000円", valColor: "text-lg text-slate-800" },
+                { label: "カード利用状況", value: "一時停止中", valColor: "text-brand-warning" }
+              ]}
+              buttonText="詳細を確認する" onButton={onNext} buttonColor="bg-brand-warning"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    // 3. 証券会社 (マージンコール)
+    function ScreenSecMarginCall({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプル証券" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider />
+            <FlexCard 
+              headerColor="bg-brand-danger" headerIcon={<AlertTriangle size={16}/>} headerTitle="緊急"
+              title="追加保証金（追証）発生のお知らせ"
+              desc="お客様の建玉について、保証金維持率が規定を下回りました。至急、以下の金額をご入金ください。"
+              details={[
+                { label: "追証金額", value: "300,000円", valColor: "text-xl text-brand-danger" },
+                { label: "入金期限", value: "本日 15:30 厳守", valColor: "text-brand-danger" }
+              ]}
+              buttonText="詳細を確認する" onButton={onNext} buttonColor="bg-brand-danger"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    // 証券会社 (投資開始前の口座振替案内トーク)
+    function ScreenSecKoufuriGuide({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプル証券" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider />
+            <BubbleOther time="12:00" title="サンプル証券">
+              <p className="text-[14px] text-gray-800 leading-relaxed font-medium line-msg">
+                {`会員連携が完了しました 🎉\n\nスムーズに投資をスタートするために、まずは投資資金の引き落とし口座（WEB口座振替）を登録しましょう！\n\n印鑑や書面は不要。スマホで1分で完了します👇`}
+              </p>
+            </BubbleOther>
+            <div className="pl-12 mt-2 animate-slide-up">
+              <button onClick={onNext} className="bg-brand-main text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md active:scale-95 w-[220px]">
+                口座振替を登録する ›
+              </button>
+            </div>
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    // 口座振替登録（簡易版）
+    function ScreenKoufuriForm({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-white animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 border-b border-gray-200 flex flex-col items-center sticky top-0 bg-white z-30">
+            <h1 className="text-sm font-bold text-gray-800">金融機関の選択</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4">
+            <div className="border border-gray-300 rounded-lg divide-y divide-gray-200 mb-4 overflow-hidden mt-2">
+              {['〇〇銀行', 'みずほ銀行', '三菱UFJ銀行', '三井住友銀行', 'ゆうちょ銀行'].map((bank, i) => (
+                <label key={i} className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50">
+                  <input type="radio" name="bank" className="w-4 h-4 accent-brand-main" />
+                  <span className="text-sm text-gray-700 font-bold">{bank}</span>
+                </label>
+              ))}
+            </div>
+            <button onClick={onNext} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-lg shadow-sm mt-4">選択して次へ</button>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenKoufuriDone() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプル証券" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider />
+            <BubbleOther time="12:05" title="サンプル証券">
+              <p className="text-[14px] text-gray-800 leading-relaxed font-medium line-msg">
+                {`口座振替の登録が完了しました ✅\n\nご指定の口座から、投資資金をスムーズに入金できるようになりました。\n\n早速、メニューからマイページを開いて取引を始めてみましょう！`}
+              </p>
+            </BubbleOther>
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+
+    // ============================================================
+    // 【詳細マルチペイメント遷移群（完全版）】
+    // ============================================================
+
+    function ScreenPaymentMethodSelect({ onSelectConvenience, onSelectWallet, onSelectCredit }) {
+      const [selectedMethod, setSelectedMethod] = useState('');
+      const handleSelectSubmit = () => {
+        if (selectedMethod === 'convenience') onSelectConvenience();
+        else if (selectedMethod === 'wallet') onSelectWallet();
+        else if (selectedMethod === 'credit') onSelectCredit(); 
+        else alert('支払い方法を選択してください。');
+      };
+
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center justify-center bg-white shadow-sm sticky top-0 z-30">
+            <h1 className="font-bold text-gray-800 text-sm">支払い方法を選択</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <div className="bg-white rounded-xl p-5 shadow-sm mb-6 border border-gray-200 text-center relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full bg-brand-main text-white text-[9px] py-0.5 font-bold tracking-widest">MULTI PAYMENT</div>
+              <p className="text-xs text-gray-500 mb-1 mt-3">ご請求金額</p>
+              <div className="flex items-end justify-center gap-1">
+                <span className="text-3xl font-black text-gray-800">30,000</span>
+                <span className="text-sm font-bold text-gray-800 pb-1">円</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button onClick={() => setSelectedMethod('credit')} className={`bg-white rounded-xl p-3 shadow-md flex flex-col items-center active:scale-[0.98] transition-transform relative ${selectedMethod === 'credit' ? 'border-2 border-brand-main' : 'border border-gray-200'}`}>
+                {selectedMethod === 'credit' && <div className="absolute top-1 right-1 w-3 h-3 rounded-full border-[3px] border-brand-main bg-white"></div>}
+                <p className={`text-[10px] font-bold mb-2 ${selectedMethod === 'credit' ? 'text-brand-main' : 'text-gray-800'}`}>クレジットカード</p>
+                <div className="flex justify-center gap-x-3 gap-y-2 flex-wrap">
+                  <div className="flex flex-col items-center gap-1 w-8"><span className="text-[#1A1F71] text-xs font-black italic tracking-tighter h-5 flex items-center">VISA</span></div>
+                  <div className="flex flex-col items-center gap-1 w-8"><div className="flex items-center h-5"><div className="w-3.5 h-3.5 rounded-full bg-[#EB001B] opacity-80 mix-blend-multiply"></div><div className="w-3.5 h-3.5 rounded-full bg-[#F79E1B] opacity-80 mix-blend-multiply -ml-1.5"></div></div></div>
+                  <div className="flex flex-col items-center gap-1 w-8"><div className="flex gap-0.5 h-5 items-center"><span className="text-white bg-blue-600 px-0.5 py-[1px] font-bold text-[6px] rounded-sm leading-none">J</span><span className="text-white bg-red-600 px-0.5 py-[1px] font-bold text-[6px] rounded-sm leading-none">C</span><span className="text-white bg-green-600 px-0.5 py-[1px] font-bold text-[6px] rounded-sm leading-none">B</span></div></div>
+                </div>
+              </button>
+
+              <button onClick={() => setSelectedMethod('convenience')} className={`bg-white rounded-xl p-3 shadow-md flex flex-col items-center active:scale-[0.98] transition-transform relative ${selectedMethod === 'convenience' ? 'border-2 border-brand-main' : 'border border-gray-200'}`}>
+                {selectedMethod === 'convenience' && <div className="absolute top-1 right-1 w-3 h-3 rounded-full border-[3px] border-brand-main bg-white"></div>}
+                <p className={`text-[10px] font-bold mb-2 ${selectedMethod === 'convenience' ? 'text-brand-main' : 'text-gray-800'}`}>コンビニ決済</p>
+                <div className="flex justify-center gap-x-2 gap-y-2 flex-wrap">
+                  <div className="flex flex-col items-center gap-1 w-8"><div className="w-4 h-4 border-[2px] border-green-500 rounded-sm flex flex-col items-center justify-center bg-white mt-0.5"><span className="text-red-500 font-black text-[8px] leading-none">7</span></div></div>
+                  <div className="flex flex-col items-center gap-1 w-8"><span className="text-blue-500 font-black text-[8px] tracking-tighter h-5 flex items-center">LAWSON</span></div>
+                  <div className="flex flex-col items-center gap-1 w-8"><span className="text-green-600 font-black text-[7px] tracking-tighter h-5 flex items-center leading-tight text-center">FamilyMart</span></div>
+                </div>
+              </button>
+
+              <button onClick={() => setSelectedMethod('wallet')} className={`bg-white rounded-xl p-3 shadow-md flex flex-col items-center active:scale-[0.98] transition-transform relative ${selectedMethod === 'wallet' ? 'border-2 border-brand-main' : 'border border-gray-200'}`}>
+                {selectedMethod === 'wallet' && <div className="absolute top-1 right-1 w-3 h-3 rounded-full border-[3px] border-brand-main bg-white"></div>}
+                <p className={`text-[10px] font-bold mb-2 ${selectedMethod === 'wallet' ? 'text-brand-main' : 'text-gray-800'}`}>ウォレット決済</p>
+                <div className="flex justify-center gap-x-3 gap-y-2 flex-wrap">
+                  <div className="flex flex-col items-center gap-1 w-8"><span className="font-bold text-[10px] h-5 flex items-center"> Pay</span></div>
+                  <div className="flex flex-col items-center gap-1 w-8"><span className="font-bold text-[9px] h-5 flex items-center"><span className="text-blue-500">G</span><span className="text-red-500">o</span><span className="text-yellow-500">o</span><span className="text-blue-500">g</span><span className="text-green-500">l</span><span className="text-red-500">e</span></span></div>
+                  <div className="flex flex-col items-center gap-1 w-8"><div className="flex items-center gap-0.5 h-5"><span className="bg-[#FF0033] text-white font-black text-[8px] w-3.5 h-3.5 flex items-center justify-center rounded-sm">P</span></div></div>
+                </div>
+              </button>
+
+              <div className="bg-white rounded-xl p-3 shadow-sm border border-gray-200 opacity-60 flex flex-col items-center">
+                <p className="text-[10px] font-bold text-gray-800 mb-2 text-center">銀行決済 / ペイジー</p>
+                <div className="flex justify-center gap-x-3 gap-y-2 flex-wrap">
+                  <div className="flex flex-col items-center gap-1 w-10"><span className="text-blue-600 font-black text-[10px] italic h-5 flex items-center">Pay-easy</span></div>
+                  <div className="flex flex-col items-center gap-1 w-10"><span className="text-gray-700 font-black text-[14px] h-5 flex items-center">🏦</span></div>
+                </div>
+              </div>
+            </div>
+            <div className="mt-8 text-center">
+               <button onClick={handleSelectSubmit} className="bg-brand-accent hover:bg-blue-600 transition-colors text-white font-bold py-3 px-16 rounded-lg shadow-sm text-sm">選 択</button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // コンビニ払込バーコード画面
+    function ScreenPaymentBarcode({ onClose }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-100 animate-fade-in relative">
+          <div className="absolute top-12 right-4 z-20">
+            <button onClick={onClose} className="w-8 h-8 bg-black/30 rounded-full flex items-center justify-center text-white backdrop-blur-sm"><X size={20} /></button>
+          </div>
+          <main className="flex-1 overflow-y-auto pb-20">
+            <div className="bg-white min-h-[580px] mt-24 mx-4 mb-4 shadow-md border border-gray-200">
+              <div className="bg-brand-main p-4 flex items-center">
+                <h1 className="text-white text-base font-bold tracking-widest">電子払込票</h1>
+              </div>
+              <div className="p-4 pt-5">
+                <p className="text-sm font-bold text-gray-800 mb-1">〇〇 〇〇 様</p>
+                <p className="text-[10px] text-gray-500 mb-6 leading-relaxed">画面のバーコードをコンビニのレジで提示してお支払いください。</p>
+                <div className="w-full h-24 mb-1 flex justify-center items-center bg-white px-2">
+                  <svg viewBox="0 0 200 50" className="w-full h-full" preserveAspectRatio="none">
+                    <path d="M0,0 h4 v50 h-4 z M6,0 h2 v50 h-2 z M12,0 h6 v50 h-6 z M22,0 h2 v50 h-2 z M26,0 h8 v50 h-8 z M38,0 h4 v50 h-4 z M46,0 h2 v50 h-2 z M52,0 h8 v50 h-8 z M64,0 h2 v50 h-2 z M68,0 h6 v50 h-6 z M78,0 h4 v50 h-4 z M86,0 h2 v50 h-2 z M92,0 h6 v50 h-6 z M100,0 h2 v50 h-2 z M106,0 h8 v50 h-8 z M116,0 h4 v50 h-4 z M124,0 h2 v50 h-2 z M130,0 h8 v50 h-8 z M142,0 h2 v50 h-2 z M146,0 h6 v50 h-6 z M156,0 h4 v50 h-4 z M164,0 h2 v50 h-2 z M170,0 h6 v50 h-6 z M180,0 h4 v50 h-4 z M188,0 h2 v50 h-2 z M194,0 h6 v50 h-6 z" fill="#111" />
+                  </svg>
+                </div>
+                <div className="text-right text-[11px] font-black text-[#d0112b] mb-6 flex justify-end items-center gap-1 pr-1">
+                  <span className="border-l-[3px] border-[#d0112b] pl-1">PAYSLE</span>
+                </div>
+                <div className="border-t border-b border-gray-300 bg-slate-50 py-3 flex justify-between items-end mb-4">
+                  <span className="text-xs font-bold text-gray-800 pl-2">お払込金額</span>
+                  <div className="pr-2"><span className="text-xl font-black text-gray-900">30,000</span><span className="text-xs font-bold text-gray-800 ml-1">円</span></div>
+                </div>
+                <div className="bg-gray-100 py-1.5 px-2 mb-5 border-l-4 border-gray-400">
+                  <span className="text-[11px] font-bold text-gray-700">取扱いコンビニ</span>
+                </div>
+                <div className="grid grid-cols-3 gap-y-7 gap-x-2 px-2 pb-4">
+                  <div className="text-center"><span className="text-orange-500 font-black text-sm italic tracking-tighter">Seicomart</span></div>
+                  <div className="text-center"><span className="text-blue-800 font-black text-[11px] border-[2.5px] border-blue-800 px-1 py-0.5 rounded-sm leading-none inline-block tracking-tighter">MINI<br/>STOP</span></div>
+                  <div className="text-center"><span className="text-blue-500 font-black text-sm tracking-tighter">LAWSON</span></div>
+                  <div className="text-center flex justify-center">
+                    <div className="w-10 h-10 border-[3px] border-green-500 rounded-sm flex flex-col items-center justify-center bg-white shadow-sm">
+                      <span className="text-red-500 font-black text-[12px] leading-none">7</span>
+                    </div>
+                  </div>
+                  <div className="text-center flex items-center justify-center"><span className="text-green-600 font-black text-xs tracking-tighter">FamilyMart</span></div>
+                  <div className="text-center flex items-center justify-center"><span className="text-red-600 font-black text-[13px] bg-yellow-300 px-2 py-0.5 rounded-full italic shadow-sm tracking-tighter">Daily</span></div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenWalletSelect({ onSelectPayPay, onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center bg-white shadow-sm sticky top-0 z-30">
+            <button onClick={onBack} className="text-gray-600 mr-4"><ArrowLeft size={24} /></button>
+            <h1 className="font-bold text-gray-800 text-sm flex-1 text-center pr-10">ウォレット決済</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <p className="text-xs font-bold text-gray-700 mb-4">決済するアプリを選択してください</p>
+            <div className="space-y-3">
+              <button onClick={onSelectPayPay} className="w-full bg-white rounded-xl p-4 shadow-sm border border-gray-200 flex items-center gap-4 active:bg-gray-50 transition-colors">
+                <div className="w-10 h-10 bg-[#FF0033] rounded-lg flex items-center justify-center text-white font-black text-xl tracking-tighter">P</div>
+                <span className="font-bold text-gray-800">PayPay</span>
+                <ChevronRight size={20} className="text-gray-400 ml-auto" />
+              </button>
+              <button className="w-full bg-white rounded-xl p-4 shadow-sm border border-gray-200 flex items-center gap-4 opacity-50 cursor-not-allowed">
+                <div className="w-10 h-10 bg-white border border-gray-200 rounded-lg flex items-center justify-center text-black font-bold text-[10px]"> Pay</div>
+                <span className="font-bold text-gray-800">Apple Pay</span>
+              </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenPayPayConfirm({ onPay, onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-100 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center bg-white shadow-sm sticky top-0 z-30">
+            <button onClick={onBack} className="text-gray-600 mr-4"><ArrowLeft size={20} /></button>
+            <h1 className="font-bold text-gray-800 text-[13px] flex-1 text-center pr-10">支払い内容</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-24">
+            <div className="bg-white rounded shadow-sm p-5 flex flex-col items-center">
+              <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-3">
+                <span className="text-slate-500 text-3xl"><Building2 size={32}/></span>
+              </div>
+              <p className="text-[13px] font-bold text-gray-800 mb-6">金融サービス</p>
+              <div className="w-full border-b border-gray-200 pb-2 mb-4">
+                <p className="text-[10px] text-gray-500 mb-1">支払い金額（税込）</p>
+                <div className="flex justify-end items-end gap-1">
+                  <span className="text-2xl font-black text-gray-800">30,000</span>
+                  <span className="text-[13px] font-bold text-gray-800 pb-0.5">円</span>
+                </div>
+              </div>
+            </div>
+          </main>
+          <div className="absolute bottom-0 left-0 w-full bg-white p-4 shadow-[0_-4px_15px_rgba(0,0,0,0.05)] z-20">
+             <button onClick={onPay} className="w-full bg-[#00BAF2] text-white font-bold py-3.5 rounded text-lg shadow-sm active:bg-blue-400 transition-colors">支払う</button>
+          </div>
+        </div>
+      );
+    }
+
+    function ScreenPayPayComplete({ onClose }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-100 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center justify-between bg-[#FF0033] sticky top-0 z-30">
+            <button onClick={onClose} className="text-white"><ArrowLeft size={20} /></button>
+          </header>
+          <main className="flex-1 overflow-y-auto pb-24 bg-white relative">
+            <div className="absolute top-0 left-0 w-full h-40 bg-[#FF0033]"></div>
+            <div className="relative z-10 pt-16 px-4">
+              <div className="bg-white rounded-lg shadow-[0_4px_20px_rgba(0,0,0,0.1)] p-6 flex flex-col items-center mt-4 border border-gray-100">
+                <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center absolute -top-10 border-4 border-white shadow-sm">
+                  <Building2 size={32} className="text-slate-500" />
+                </div>
+                <h2 className="text-[15px] font-bold text-gray-800 text-center mt-6 leading-relaxed">金融サービス<br/>への支払いを受付</h2>
+                <div className="flex items-end justify-center gap-1 mb-4 mt-4">
+                  <span className="text-4xl font-black text-gray-800">30,000</span><span className="text-sm font-bold text-gray-800 pb-1">円</span>
+                </div>
+                <div className="bg-[#FF0033] text-white text-[11px] font-bold px-4 py-1.5 rounded-full mb-8">支払い受付</div>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenCreditSelect({ onSelectRegistered, onSelectNew, onBack }) {
+      const [selectedCard, setSelectedCard] = useState('registered');
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center bg-white shadow-sm sticky top-0 z-30">
+            <button onClick={onBack} className="text-gray-600 mr-4"><ArrowLeft size={24} /></button>
+            <h1 className="font-bold text-gray-800 text-sm flex-1 text-center pr-10">カードの選択</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <p className="text-xs font-bold text-gray-700 mb-4">お支払いにお使いになるカードを選択してください。</p>
+            <div className="space-y-4">
+              <button onClick={() => setSelectedCard('registered')} className={`w-full bg-white rounded-xl p-4 shadow-sm flex items-center gap-3 border-2 transition-colors ${selectedCard === 'registered' ? 'border-brand-main' : 'border-transparent'}`}>
+                <div className="w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center">
+                  {selectedCard === 'registered' && <div className="w-3 h-3 bg-brand-main rounded-full"></div>}
+                </div>
+                <div className="flex flex-col items-start gap-1">
+                  <span className="font-bold text-gray-800 text-sm">登録済みのカード</span>
+                  <div className="flex items-center gap-2"><span className="text-[#1A1F71] text-xs font-black italic">VISA</span><span className="text-xs text-gray-600">末尾 1234</span></div>
+                </div>
+              </button>
+              <button onClick={() => setSelectedCard('new')} className={`w-full bg-white rounded-xl p-4 shadow-sm flex items-center gap-3 border-2 transition-colors ${selectedCard === 'new' ? 'border-brand-main' : 'border-transparent'}`}>
+                <div className="w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center">
+                  {selectedCard === 'new' && <div className="w-3 h-3 bg-brand-main rounded-full"></div>}
+                </div>
+                <div className="flex flex-col items-start gap-1">
+                  <span className="font-bold text-gray-800 text-sm">新しいクレジットカードを追加</span>
+                </div>
+              </button>
+            </div>
+            <div className="mt-8">
+               <button onClick={() => selectedCard === 'registered' ? onSelectRegistered() : onSelectNew()} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-xl shadow-md active:bg-slate-700 transition-colors">次へ進む</button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenCreditPayAuth({ onNext, onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center bg-white shadow-sm sticky top-0 z-30">
+            <button onClick={onBack} className="text-gray-600 mr-4"><ArrowLeft size={20} /></button>
+            <h1 className="font-bold text-gray-800 text-sm flex-1 text-center pr-10">支払い確認・認証</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <div className="bg-white p-5 border border-gray-200 rounded-xl shadow-sm">
+              <div className="flex justify-center mb-4"><span className="text-[#1A1F71] font-black text-2xl italic">VISA</span></div>
+              <p className="text-[11px] text-gray-500 mb-4 text-center">Visa セキュアパスワードを入力して支払いを確定してください。</p>
+              <input type="password" placeholder="パスワードを入力" className="w-full border-b-2 border-gray-300 bg-transparent text-sm outline-none py-2 mb-6 text-center focus:border-brand-main" />
+              <button onClick={onNext} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-xl shadow-sm active:scale-95 transition-transform tracking-widest">支払いを確定する</button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenPaymentCreditInput({ onNext, onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center bg-white shadow-sm sticky top-0 z-30">
+            <button onClick={onBack} className="text-gray-600 mr-4"><ArrowLeft size={20} /></button>
+            <h1 className="font-bold text-gray-800 text-sm flex-1 text-center pr-10">カード情報入力</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <div className="bg-white p-4 border border-gray-200 rounded-xl shadow-sm mb-4">
+              <div className="bg-brand-main text-white font-bold text-sm px-4 py-2.5 rounded-t-lg flex items-center gap-2 mb-4 -mx-4 -mt-4"><CreditCard size={16} /> お支払いカード情報</div>
+              <div className="space-y-4">
+                <input type="text" placeholder="カード番号" className="w-full border border-gray-300 rounded px-3 py-2.5 text-sm" />
+                <div className="flex gap-3">
+                  <input type="text" placeholder="MM/YY" className="flex-1 border border-gray-300 rounded px-3 py-2.5 text-sm" />
+                  <input type="text" placeholder="CVV" className="flex-1 border border-gray-300 rounded px-3 py-2.5 text-sm" />
+                </div>
+              </div>
+            </div>
+            <button onClick={onNext} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-xl shadow-md mt-6">次へ進む</button>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenPaymentCredit3ds({ onNext, onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-white animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center justify-between border-b border-gray-200">
+            <button onClick={onBack} className="text-gray-600"><ArrowLeft size={20} /></button>
+            <span className="text-[#1A1F71] font-black text-2xl italic">VISA</span>
+            <div className="w-5" />
+          </header>
+          <main className="flex-1 overflow-y-auto p-5 pb-20">
+            <h2 className="font-bold text-gray-800 text-base mb-2">認証情報を入力してください</h2>
+            <div className="border-2 border-brand-main rounded p-4 mb-5 bg-slate-50 mt-4">
+              <input type="password" placeholder="パスワードを入力" className="w-full border-b-2 border-gray-400 bg-transparent text-sm outline-none py-2 text-center" />
+              <button onClick={onNext} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-xl shadow-sm mt-6">送信して支払う</button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenPaymentCreditComplete({ onClose }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-100 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center justify-center bg-brand-main sticky top-0 z-30">
+            <h1 className="font-bold text-white text-sm">決済完了</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto pb-24 p-4">
+            <div className="bg-white rounded-xl shadow-sm p-6 flex flex-col items-center mt-4 border border-gray-200">
+              <div className="w-16 h-16 bg-line-green rounded-full flex items-center justify-center mb-4 shadow-sm"><Check size={32} className="text-white" /></div>
+              <h2 className="text-lg font-bold text-gray-800 text-center mb-1">お支払いが完了しました</h2>
+              <button onClick={onClose} className="w-full bg-brand-main text-white font-bold py-3.5 rounded-xl shadow-sm mt-6">トーク画面へ戻る</button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenCCComplete() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="金融サービス" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider />
+            <BubbleOther time="10:05" title="金融サービス">
+              <p className="text-[14px] text-gray-800 leading-relaxed font-medium line-msg">
+                {`お支払いが完了しました ✅\n\nご入金を確認いたしました。\n数分〜最大1時間以内に、通常通りサービスをご利用いただけるようになります。`}
+              </p>
+            </BubbleOther>
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+
+    // ============================================================
+    // 【第2部：アプリ代替マイページ】
+    // ============================================================
+
+    // 1. 【クレジットカード会社版】マイページ
+    function ScreenCCMyPage({ onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative z-50">
+          <header className="bg-slate-800 px-4 pt-12 pb-3 flex items-center justify-between shadow-sm sticky top-0 z-30">
+            <button onClick={onBack}><ArrowLeft size={24} className="text-white" /></button>
+            <h1 className="font-bold text-white text-base tracking-widest">会員専用ページ</h1>
+            <div className="w-6" />
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <div className="bg-gradient-to-br from-slate-700 to-slate-900 rounded-xl p-5 mb-5 shadow-lg text-white relative overflow-hidden">
+              <div className="absolute -right-4 -bottom-4 opacity-10"><CreditCard size={100} /></div>
+              <p className="text-xs font-bold text-slate-300 tracking-wider mb-1">PLATINUM MEMBER</p>
+              <p className="font-bold text-lg mb-4 tracking-widest">〇〇 〇〇 様</p>
+              <div className="flex justify-between items-end">
+                <span className="text-xs text-slate-300 font-mono tracking-widest">**** **** **** 1234</span>
+                <span className="text-[10px] font-bold">VISA</span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-5 shadow-sm">
+              <div className="bg-amber-50 px-4 py-3 border-b border-amber-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Receipt size={18} className="text-amber-600" />
+                  <h2 className="font-bold text-amber-900 text-sm">6月分のお支払い額</h2>
+                </div>
+                <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">確定</span>
+              </div>
+              <div className="p-4">
+                <div className="text-center mb-4">
+                  <p className="text-3xl font-black text-gray-800">128,500<span className="text-sm font-bold ml-1">円</span></p>
+                  <p className="text-xs text-gray-500 mt-1">お引落日：2026年6月26日（金）</p>
+                </div>
+                <button className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3.5 rounded-lg shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2">
+                  <RefreshCw size={18} /> あとからリボ・分割に変更
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white border border-gray-200 rounded-xl p-4 mb-5 shadow-sm">
+              <div className="flex justify-between items-center mb-2">
+                <h3 className="text-xs font-bold text-gray-600">現在のご利用可能額</h3>
+                <span className="text-sm font-black text-blue-600">871,500<span className="text-[10px] ml-0.5">円</span></span>
+              </div>
+              <div className="w-full bg-gray-100 rounded-full h-2.5 mb-1 overflow-hidden">
+                <div className="bg-blue-500 h-2.5 rounded-full" style={{width: '12.85%'}}></div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 mb-5">
+              <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute -right-2 -top-2 opacity-5"><Gift size={60}/></div>
+                <span className="text-[10px] font-bold text-gray-500 mb-1">保有ポイント</span>
+                <p className="text-xl font-black text-gray-800">12,450<span className="text-[10px] ml-1">pt</span></p>
+                <button className="mt-2 text-[10px] font-bold text-blue-600 bg-blue-50 py-1.5 rounded w-full active:bg-blue-100">ポイントを使う</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="bg-white border border-gray-200 rounded-lg flex flex-col items-center justify-center p-2 shadow-sm active:bg-gray-50">
+                  <FileText size={18} className="text-slate-600 mb-1" />
+                  <span className="text-[9px] font-bold text-gray-600">明細確認</span>
+                </button>
+                <button className="bg-white border border-gray-200 rounded-lg flex flex-col items-center justify-center p-2 shadow-sm active:bg-gray-50">
+                  <Award size={18} className="text-amber-500 mb-1" />
+                  <span className="text-[9px] font-bold text-gray-600">キャンペーン</span>
+                </button>
+                <button className="bg-white border border-gray-200 rounded-lg flex flex-col items-center justify-center p-2 shadow-sm active:bg-gray-50">
+                  <Smartphone size={18} className="text-gray-800 mb-1" />
+                  <span className="text-[9px] font-bold text-gray-600">Apple Pay</span>
+                </button>
+                <button className="bg-white border border-gray-200 rounded-lg flex flex-col items-center justify-center p-2 shadow-sm active:bg-gray-50">
+                  <UserCircle size={18} className="text-slate-600 mb-1" />
+                  <span className="text-[9px] font-bold text-gray-600">登録情報</span>
+                </button>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // 2. 【消費者金融版】マイページ
+    function ScreenCFMyPage({ onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative z-50">
+          <header className="bg-slate-700 px-4 pt-12 pb-3 flex items-center justify-between shadow-sm sticky top-0 z-30">
+            <button onClick={onBack}><ArrowLeft size={24} className="text-white" /></button>
+            <h1 className="font-bold text-white text-base tracking-widest">マイページ</h1>
+            <div className="w-6" />
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-200 mb-4">
+              <div>
+                <p className="font-bold text-gray-800 text-sm">〇〇 〇〇 様</p>
+                <p className="text-[10px] text-gray-500 mt-0.5">会員番号：***-***-1234</p>
+              </div>
+              <div className="bg-green-100 text-green-700 text-[10px] font-bold px-2 py-1 rounded">ご契約中</div>
+            </div>
+
+            <div className="bg-white border-2 border-slate-300 rounded-xl overflow-hidden mb-5 shadow-sm relative">
+              <div className="absolute top-0 left-0 w-1.5 h-full bg-red-500"></div>
+              <div className="p-4 pl-5">
+                <div className="flex justify-between items-center mb-1">
+                  <h2 className="font-bold text-gray-700 text-xs">次回ご返済日</h2>
+                  <span className="text-[10px] bg-red-100 text-red-700 font-bold px-1.5 py-0.5 rounded animate-pulse">あと5日</span>
+                </div>
+                <p className="text-2xl font-black text-red-600 mb-4">6月10日（水）</p>
+                
+                <h2 className="font-bold text-gray-700 text-xs mb-1">次回ご返済金額</h2>
+                <p className="text-2xl font-black text-gray-800 mb-4">15,000<span className="text-sm font-bold ml-1">円</span></p>
+
+                <button className="w-full bg-slate-700 hover:bg-slate-800 text-white font-bold py-3.5 rounded-lg shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2">
+                  <Smartphone size={18} /> 今すぐスマホで返す
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-5 shadow-sm">
+              <div className="bg-blue-50 px-4 py-2.5 border-b border-blue-100">
+                <h2 className="font-bold text-blue-900 text-xs">現在お借入できる金額</h2>
+              </div>
+              <div className="p-4">
+                <p className="text-3xl font-black text-blue-600 text-center mb-4">200,000<span className="text-sm font-bold ml-1">円</span></p>
+                <button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-lg shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2 mb-4">
+                  <ArrowDownToLine size={18} /> 今すぐ口座へ振り込む
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2 mb-6">
+               <button className="bg-white border border-gray-200 rounded-xl p-2 flex flex-col items-center justify-center gap-1.5 shadow-sm active:bg-gray-50 h-16">
+                 <History size={18} className="text-slate-600" />
+                 <span className="text-[9px] font-bold text-gray-700 text-center leading-tight mt-1">明細照会</span>
+               </button>
+               <button className="bg-white border border-amber-200 rounded-xl p-2 flex flex-col items-center justify-center gap-1.5 shadow-sm active:bg-amber-50 h-16 bg-amber-50/30">
+                 <TrendingUp size={18} className="text-amber-600" />
+                 <span className="text-[9px] font-bold text-amber-800 text-center leading-tight mt-1">限度額<br/>増額申込</span>
+               </button>
+               <button className="bg-white border border-gray-200 rounded-xl p-2 flex flex-col items-center justify-center gap-1.5 shadow-sm active:bg-gray-50 h-16">
+                 <Calculator size={18} className="text-slate-600" />
+                 <span className="text-[9px] font-bold text-gray-700 text-center leading-tight mt-1">返済シミュ</span>
+               </button>
+               <button className="bg-white border border-gray-200 rounded-xl p-2 flex flex-col items-center justify-center gap-1.5 shadow-sm active:bg-gray-50 h-16">
+                 <UserCircle size={18} className="text-slate-600" />
+                 <span className="text-[9px] font-bold text-gray-700 text-center leading-tight mt-1">ご登録情報</span>
+               </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // 3. 【証券会社版】マイページ
+    function ScreenSecuritiesMyPage({ onBack }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative z-50">
+          <header className="bg-brand-main px-4 pt-12 pb-3 flex items-center justify-between shadow-sm sticky top-0 z-30">
+            <button onClick={onBack}><ArrowLeft size={24} className="text-white" /></button>
+            <h1 className="font-bold text-white text-base tracking-widest">会員専用マイページ</h1>
+            <div className="w-6" />
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-20">
+            <div className="bg-white border-l-4 border-brand-accent rounded-r-xl p-4 mb-5 shadow-sm">
+              <p className="font-bold text-gray-800 text-base">〇〇 〇〇 様</p>
+              <p className="text-xs text-gray-500 mt-1">総合口座：123-4567890</p>
+            </div>
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-5 shadow-sm">
+              <div className="bg-slate-50 px-4 py-3 border-b border-gray-200 flex items-center gap-2">
+                <Wallet size={18} className="text-brand-main" />
+                <h2 className="font-bold text-gray-800 text-sm">保有資産合計（評価額）</h2>
+              </div>
+              <div className="p-5 text-center">
+                <p className="text-3xl font-black text-gray-800 mb-1">3,450,200<span className="text-lg font-bold ml-1">円</span></p>
+                <p className="text-sm font-bold text-green-600 flex items-center justify-center gap-1">
+                  <TrendingUp size={16} /> 前日比 +12,400円 (0.36%)
+                </p>
+              </div>
+            </div>
+            <div className="bg-white border border-gray-200 rounded-xl p-4 mb-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold text-gray-500 mb-2 border-b border-gray-100 pb-2">資産内訳</h3>
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-slate-300"></div><span className="text-sm text-gray-700 font-bold">お預り金（現金）</span></div>
+                <span className="font-bold text-gray-800">450,200<span className="text-xs ml-0.5">円</span></span>
+              </div>
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-blue-500"></div><span className="text-sm text-gray-700 font-bold">国内株式</span></div>
+                <span className="font-bold text-gray-800">1,500,000<span className="text-xs ml-0.5">円</span></span>
+              </div>
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-green-500"></div><span className="text-sm text-gray-700 font-bold">投資信託</span></div>
+                <span className="font-bold text-gray-800">1,500,000<span className="text-xs ml-0.5">円</span></span>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 gap-2 mb-6">
+               <button className="bg-white border border-gray-200 rounded-xl p-2.5 flex flex-col items-center gap-1.5 shadow-sm active:bg-slate-50 transition-colors">
+                 <div className="w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center text-brand-accent"><LineChart size={20}/></div>
+                 <span className="text-[10px] font-bold text-gray-700 mt-1">株式取引</span>
+               </button>
+               <button className="bg-white border border-gray-200 rounded-xl p-2.5 flex flex-col items-center gap-1.5 shadow-sm active:bg-slate-50 transition-colors">
+                 <div className="w-10 h-10 bg-green-50 rounded-full flex items-center justify-center text-green-600"><PieChart size={20}/></div>
+                 <span className="text-[10px] font-bold text-gray-700 text-center mt-1">NISA設定</span>
+               </button>
+               <button className="bg-white border border-gray-200 rounded-xl p-2.5 flex flex-col items-center gap-1.5 shadow-sm active:bg-slate-50 transition-colors">
+                 <div className="w-10 h-10 bg-orange-50 rounded-full flex items-center justify-center text-orange-500"><CreditCard size={20}/></div>
+                 <span className="text-[10px] font-bold text-gray-700 text-center mt-1">クレカ登録</span>
+               </button>
+               <button className="bg-white border border-gray-200 rounded-xl p-2.5 flex flex-col items-center gap-1.5 shadow-sm active:bg-slate-50 transition-colors">
+                 <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-600"><UserCircle size={20}/></div>
+                 <span className="text-[10px] font-bold text-gray-700 text-center mt-1">お客様情報</span>
+               </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // ============================================================
+    // ＋DIRECT 配信シナリオ トーク画面
+    // ============================================================
+
+    function RichMenuSecurities({ onOpenMyPage }) {
+      return (
+        <div className="bg-white p-2 border-t border-gray-200 z-10 sticky bottom-0">
+          <div className="bg-slate-100 rounded-t-xl p-2 grid grid-cols-2 gap-2 h-[130px] border border-gray-200 shadow-inner">
+            <button 
+              onClick={onOpenMyPage} 
+              className="bg-brand-main text-white rounded-lg flex flex-col items-center justify-center shadow-md active:scale-95 transition-transform"
+            >
+              <UserCircle size={32} className="mb-2" />
+              <span className="text-[13px] font-bold">マイページ（残高確認）</span>
+            </button>
+            <div className="grid grid-rows-2 gap-2">
+               <button className="bg-white text-gray-800 border border-gray-300 rounded-lg flex items-center justify-center gap-2 shadow-sm active:bg-gray-50 transition-colors">
+                 <LineChart size={18} className="text-blue-600" />
+                 <span className="text-[12px] font-bold">取引画面へ</span>
+               </button>
+               <button className="bg-white text-gray-800 border border-gray-300 rounded-lg flex items-center justify-center gap-2 shadow-sm active:bg-gray-50 transition-colors">
+                 <HelpCircle size={18} className="text-orange-500" />
+                 <span className="text-[12px] font-bold">よくある質問</span>
+               </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ScreenCFDirectSegment() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプルファイナンス" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider label="今日" />
+            <FlexCard 
+              headerColor="bg-brand-gold" headerIcon={<Award size={16}/>} headerTitle="シークレットオファー"
+              title="【優良なお客様限定】ご利用枠増額のご案内"
+              desc="いつも遅延なくご利用いただきありがとうございます。〇〇様限定で、ご利用限度額の引き上げと優遇金利をご案内いたします。"
+              details={[{ label: "現在のご利用枠", value: "50万円" }, { label: "増枠可能額", value: "最大 100万円", valColor: "text-brand-gold" }]}
+              buttonText="増枠の審査を申し込む" onButton={()=>{}} buttonColor="bg-brand-gold"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    function ScreenCFDirectStep() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプルファイナンス" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider label="初回返済の5日前" />
+            <FlexCard 
+              headerColor="bg-brand-main" headerIcon={<HelpCircle size={16}/>} headerTitle="サポート案内"
+              title="もうすぐ初回のご返済日です"
+              desc="ご契約ありがとうございます。まもなく初めてのご返済日を迎えます。スマホアプリや提携ATMからのスムーズなご返済方法をご案内します。"
+              details={[{ label: "次回お支払期日", value: "2026年7月10日" }]}
+              buttonText="ご返済ガイドを見る" onButton={()=>{}} buttonColor="bg-brand-main"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    function ScreenCCDirectSegment() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプルカード" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider label="請求確定日" />
+            <FlexCard 
+              headerColor="bg-brand-warning" headerIcon={<PieChart size={16}/>} headerTitle="お支払いサポート"
+              title="今月のお支払い、負担を軽くしませんか？"
+              desc="今月のご請求予定額が確定いたしました。全額一括払いから「あとからリボ」へ変更することで、月々のお支払いを一定に抑えられます。"
+              details={[{ label: "今月のご請求額", value: "128,500円", valColor: "text-lg text-slate-800" }, { label: "変更締切", value: "2026年6月20日 迄", valColor: "text-brand-danger" }]}
+              buttonText="「あとからリボ」に変更する" onButton={()=>{}} buttonColor="bg-brand-warning"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    function ScreenCCDirectStep() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプルカード" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[100px]">
+            <DateDivider label="入会1ヶ月後" />
+            <FlexCard 
+              headerColor="bg-blue-600" headerIcon={<Wallet size={16}/>} headerTitle="ご入会特典"
+              title="公共料金のお支払いはカードがお得！"
+              desc="カード発行から1ヶ月が経ちました。電気・ガス・水道などの公共料金や、携帯電話の料金をカード払いにまとめると、毎月ポイントがザクザク貯まります！"
+              buttonText="お支払い設定をする" onButton={()=>{}} buttonColor="bg-blue-600"
+            />
+          </main>
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    function ScreenDirectMypageTalk({ onOpenMyPage }) {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプル証券" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[320px]">
+            <DateDivider />
+            <BubbleOther time="09:00" title="サンプル証券">
+              <p className="text-[14px] text-gray-800 leading-relaxed font-medium line-msg">
+                {`いつもご利用ありがとうございます。\n\n下のメニューから、いつでも残高の確認や取引画面へシームレスにアクセスできます。\n\nパスワード入力なしでログインできるため、大変便利です。`}
+              </p>
+            </BubbleOther>
+          </main>
+          <RichMenuSecurities onOpenMyPage={onOpenMyPage} />
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    function ScreenDirectSurveyTalk({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプル証券" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[320px]">
+            <DateDivider />
+            <BubbleOther time="10:00" title="サンプル証券">
+              <p className="text-[14px] text-gray-800 leading-relaxed font-medium line-msg">
+                {`【3分で完了】\n今後の資産運用に関するアンケート📊\n\nお客様により最適な情報をお届けするため、アンケートにご協力をお願いいたします。`}
+              </p>
+            </BubbleOther>
+            <div className="pl-12 mt-2">
+              <button onClick={onNext} className="bg-brand-accent text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md active:scale-95 w-[220px]">
+                アンケートに回答する ›
+              </button>
+            </div>
+          </main>
+          <RichMenuSecurities onOpenMyPage={()=>{}} />
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    function ScreenDirectSurveyForm({ onNext }) {
+      return (
+        <div className="flex flex-col h-full bg-gray-50 animate-fade-in relative">
+          <header className="px-4 pt-12 pb-3 flex items-center bg-brand-accent shadow-sm sticky top-0 z-30">
+            <h1 className="font-bold text-white text-sm">アンケート回答</h1>
+          </header>
+          <main className="flex-1 overflow-y-auto p-5 pb-20">
+            <div className="space-y-6">
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">Q1. お客様の年代を教えてください</label>
+                <select className="w-full border-2 border-gray-300 rounded-lg px-3 py-3 text-sm bg-white outline-none">
+                  <option>20代</option><option>30代</option><option>40代</option><option>50代以上</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">Q2. 現在興味のある運用方法は？（複数可）</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {['新NISA', '国内株式', '米国株式', '投資信託', 'FX', 'その他'].map(item => (
+                    <label key={item} className="flex items-center gap-2 p-2 border border-gray-200 rounded bg-white">
+                      <input type="checkbox" defaultChecked={item === '新NISA'} className="w-4 h-4 accent-brand-accent" />
+                      <span className="text-sm text-gray-700">{item}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <button onClick={onNext} className="w-full bg-brand-accent text-white font-bold py-3.5 rounded-lg shadow-sm mt-4 active:scale-95 transition-transform">
+                回答を送信する
+              </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    function ScreenDirectSegment() {
+      return (
+        <div className="flex flex-col h-full bg-line-bg relative">
+          <LineHeader title="サンプル証券" />
+          <main className="flex-1 overflow-y-auto p-4 flex flex-col pb-[320px]">
+            <DateDivider label="数日後" />
+            <FlexCard 
+              headerColor="bg-brand-safe" headerIcon={<TrendingUp size={16}/>} headerTitle="特別ご案内"
+              title="【20代限定】はじめての新NISA徹底解説セミナー"
+              desc="アンケートで「新NISA」に興味があると回答いただいた20代の皆様へ、特別オンラインセミナーのご案内です！"
+              details={[{ label: "開催日時", value: "今週土曜日 13:00〜" }, { label: "参加費", value: "無料", valColor: "text-brand-safe" }]}
+              buttonText="セミナーに申し込む" onButton={()=>{}} buttonColor="bg-brand-safe"
+            />
+          </main>
+          <RichMenuSecurities onOpenMyPage={()=>{}} />
+          <TalkFooter />
+        </div>
+      );
+    }
+
+    // ============================================================
+    // メインアプリ（デモパネル＋モックアップ領域）
+    // ============================================================
+    function App() {
+      const [screen, setScreen] = useState('cf_notice');
+      const go = (s) => setScreen(s);
+
+      const screens = {
+        // --- 第1部: 決済誘導 (認証2パターン) ---
+        
+        // 消費者金融
+        cf_notice:        <ScreenCFNotice onNext={() => go('cf_auth_web')} />,
+        cf_auth_web:      <ScreenAuthWeb title="サンプルファイナンス" onNext={() => go('multi_pay')} />,
+        cf_add_friend:    <ScreenAddFriend title="サンプルファイナンス" icon={<Wallet size={40} className="text-white"/>} onAdd={() => go('cf_auth_id')} />,
+        cf_auth_id:       <ScreenAuthID title="サンプルファイナンス" labelId="お客様ID" onComplete={() => go('multi_pay')} />,
+        
+        // クレジットカード
+        cc_error:         <ScreenCCError onNext={() => go('cc_auth_web')} />,
+        cc_auth_web:      <ScreenAuthWeb title="サンプルカード" onNext={() => go('multi_pay')} />,
+        cc_add_friend:    <ScreenAddFriend title="サンプルカード" icon={<CreditCard size={40} className="text-white"/>} onAdd={() => go('cc_auth_id')} />,
+        cc_auth_id:       <ScreenAuthID title="サンプルカード" labelId="カード会員ID" onComplete={() => go('multi_pay')} />,
+        
+        // 証券会社 (追証入金)
+        sec_margin_call:  <ScreenSecMarginCall onNext={() => go('sec_auth_web')} />,
+        sec_auth_web:     <ScreenAuthWeb title="サンプル証券" onNext={() => go('multi_pay')} />,
+        sec_add_friend:   <ScreenAddFriend title="サンプル証券" icon={<LineChart size={40} className="text-white"/>} onAdd={() => go('sec_auth_id')} />,
+        sec_auth_id:      <ScreenAuthID title="サンプル証券" labelId="証券口座番号" onComplete={() => go('multi_pay')} />,
+        
+        // 証券会社 (口座振替案内フロー)
+        sec_koufuri_add:  <ScreenAddFriend title="サンプル証券" icon={<LineChart size={40} className="text-white"/>} onAdd={() => go('sec_koufuri_auth')} />,
+        sec_koufuri_auth: <ScreenAuthID title="サンプル証券" labelId="証券口座番号" onComplete={() => go('sec_koufuri_guide')} />,
+        sec_koufuri_guide:<ScreenSecKoufuriGuide onNext={() => go('koufuri_form')} />,
+        
+        // --- マルチペイメント詳細遷移 ---
+        multi_pay:        <ScreenPaymentMethodSelect onSelectConvenience={() => go('payment_barcode')} onSelectWallet={() => go('wallet_select')} onSelectCredit={() => go('credit_select')} />,
+        payment_barcode:  <ScreenPaymentBarcode onClose={() => go('cc_complete')} />, 
+        wallet_select:    <ScreenWalletSelect onSelectPayPay={() => go('paypay_confirm')} onBack={() => go('multi_pay')} />,
+        paypay_confirm:   <ScreenPayPayConfirm onPay={() => go('paypay_complete')} onBack={() => go('wallet_select')} />,
+        paypay_complete:  <ScreenPayPayComplete onClose={() => go('cc_complete')} />,
+        credit_select:    <ScreenCreditSelect onSelectRegistered={() => go('credit_pay_auth')} onSelectNew={() => go('payment_credit_input')} onBack={() => go('multi_pay')} />,
+        credit_pay_auth:  <ScreenCreditPayAuth onNext={() => go('payment_credit_complete')} onBack={() => go('credit_select')} />,
+        payment_credit_input: <ScreenPaymentCreditInput onNext={() => go('payment_credit_3ds')} onBack={() => go('credit_select')} />,
+        payment_credit_3ds:   <ScreenPaymentCredit3ds onNext={() => go('payment_credit_complete')} onBack={() => go('payment_credit_input')} />,
+        payment_credit_complete: <ScreenPaymentCreditComplete onClose={() => go('cc_complete')} />,
+        cc_complete:      <ScreenCCComplete />,
+        
+        // --- 口座振替 登録系 ---
+        koufuri_form:     <ScreenKoufuriForm onNext={() => go('koufuri_done')} />,
+        koufuri_done:     <ScreenKoufuriDone />,
+
+        // --- 第2部: 業態別マイページ ---
+        cc_mypage_app:     <ScreenCCMyPage onBack={() => go('cc_direct_segment')} />, 
+        cf_mypage_app:     <ScreenCFMyPage onBack={() => go('cf_direct_segment')} />, 
+        direct_mypage_app: <ScreenSecuritiesMyPage onBack={() => go('direct_mypage_talk')} />,
+
+        // --- 第2部: ＋DIRECT配信シナリオ ---
+        cf_direct_segment: <ScreenCFDirectSegment />,
+        cf_direct_step:    <ScreenCFDirectStep />,
+        cc_direct_segment: <ScreenCCDirectSegment />,
+        cc_direct_step:    <ScreenCCDirectStep />,
+        direct_mypage_talk: <ScreenDirectMypageTalk onOpenMyPage={() => go('direct_mypage_app')} />,
+        direct_survey_talk: <ScreenDirectSurveyTalk onNext={() => go('direct_survey_form')} />,
+        direct_survey_form: <ScreenDirectSurveyForm onNext={() => go('direct_segment')} />,
+        direct_segment:     <ScreenDirectSegment />,
+      };
+
+      const btnClass = (id, type) => {
+        const isActive = screen === id;
+        if (type === 'cf') return `text-left px-3 py-2 rounded font-bold text-[11px] transition-colors ${isActive ? 'bg-slate-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`;
+        if (type === 'cc') return `text-left px-3 py-2 rounded font-bold text-[11px] transition-colors ${isActive ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'}`;
+        if (type === 'sec') return `text-left px-3 py-2 rounded font-bold text-[11px] transition-colors ${isActive ? 'bg-red-600 text-white' : 'bg-red-50 text-red-800 hover:bg-red-100'}`;
+        if (type === 'direct') return `text-left px-3 py-2 rounded font-bold text-[11px] transition-colors ${isActive ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-800 hover:bg-blue-100'}`;
+        if (type === 'sub') return `text-left px-3 py-1.5 rounded font-bold text-[10px] border-l-4 transition-colors ${isActive ? 'bg-slate-200 text-slate-800 border-slate-700' : 'bg-transparent text-gray-600 hover:bg-gray-100 border-transparent'}`;
+        return `text-left px-3 py-2 rounded font-bold text-[11px] transition-colors ${isActive ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`;
+      };
+
+      return (
+        <div className="flex items-center justify-center min-h-screen p-4 text-gray-800">
+          
+          {/* デモ操作パネル */}
+          <div className="hidden md:flex flex-col gap-4 mr-8 w-[380px] bg-white p-5 rounded-2xl shadow-lg border-2 border-slate-200 h-[96vh] overflow-y-auto scrollbar-hide">
+            <h3 className="font-bold text-lg text-brand-main border-b-2 border-slate-200 pb-2 flex items-center gap-2 sticky top-0 bg-white z-10">
+              <Landmark size={22} /> 金融業界向けデモ
+            </h3>
+
+            {/* 第1部：LINE決済 */}
+            <div>
+              <div className="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded mb-3">
+                【第1部】LINE決済サービス関連
+              </div>
+
+              {/* 消費者金融 */}
+              <div className="mb-4 pl-2 border-l-2 border-slate-300">
+                <p className="text-[10px] font-bold text-slate-600 mb-1.5 flex items-center gap-1"><Wallet size={12}/> 消費者金融（未収金回収）</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('cf_notice')} className={btnClass('cf_notice', 'cf')}>1-1. 督促通知メッセージ受信</button>
+                  <button onClick={() => go('cf_auth_web')} className={btnClass('cf_auth_web', 'sub')}>↳ 1-2A. WEB本人確認 (簡易認証)</button>
+                  <button onClick={() => go('cf_add_friend')} className={btnClass('cf_add_friend', 'sub')}>↳ 1-2B. 友だち追加 → 会員連携</button>
+                  <button onClick={() => go('multi_pay')} className={btnClass('multi_pay', 'cf')}>1-3. 支払い方法選択画面へ</button>
+                </div>
+              </div>
+
+              {/* クレジットカード */}
+              <div className="mb-4 pl-2 border-l-2 border-amber-300">
+                <p className="text-[10px] font-bold text-amber-700 mb-1.5 flex items-center gap-1"><CreditCard size={12}/> クレジットカード（残高不足リカバリ）</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('cc_error')} className={btnClass('cc_error', 'cc')}>2-1. 引き落としエラー即時通知</button>
+                  <button onClick={() => go('cc_auth_web')} className={btnClass('cc_auth_web', 'sub')}>↳ 2-2A. WEB本人確認 (簡易認証)</button>
+                  <button onClick={() => go('cc_add_friend')} className={btnClass('cc_add_friend', 'sub')}>↳ 2-2B. 友だち追加 → 会員連携</button>
+                  <button onClick={() => go('multi_pay')} className={btnClass('multi_pay', 'cc')}>2-3. 即時支払い手続きへ</button>
+                </div>
+              </div>
+
+              {/* 証券会社 */}
+              <div className="mb-4 pl-2 border-l-2 border-red-300">
+                <p className="text-[10px] font-bold text-red-700 mb-1.5 flex items-center gap-1"><AlertTriangle size={12}/> 証券会社（緊急対応・入金）</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('sec_margin_call')} className={btnClass('sec_margin_call', 'sec')}>3-1. 追証(マージンコール) 緊急入金</button>
+                  <button onClick={() => go('sec_auth_web')} className={btnClass('sec_auth_web', 'sub')}>↳ 3-2A. WEB本人確認 (簡易認証)</button>
+                  <button onClick={() => go('sec_add_friend')} className={btnClass('sec_add_friend', 'sub')}>↳ 3-2B. 友だち追加 → 会員連携</button>
+                  <button onClick={() => go('multi_pay')} className={btnClass('multi_pay', 'sec')}>3-3. 即時支払い手続きへ</button>
+                  
+                  <div className="border-t border-dashed border-red-200 my-1"></div>
+                  <p className="text-[10px] font-bold text-red-700 mt-1">■ 投資開始前の口座振替誘導</p>
+                  <button onClick={() => go('sec_koufuri_add')} className={btnClass('sec_koufuri_add', 'sec')}>3-4. LINE友だち追加</button>
+                  <button onClick={() => go('sec_koufuri_auth')} className={btnClass('sec_koufuri_auth', 'sub')}>↳ 3-5. 会員連携フォーム</button>
+                  <button onClick={() => go('sec_koufuri_guide')} className={btnClass('sec_koufuri_guide', 'sec')}>3-6. WEB口座振替案内トーク</button>
+                  <button onClick={() => go('koufuri_form')} className={btnClass('koufuri_form', 'sub')}>↳ 3-7. 口座振替 登録フォーム</button>
+                </div>
+              </div>
+
+              {/* マルチペイメント詳細遷移 */}
+              <div className="mb-2 pl-2 border-l-2 border-slate-300 bg-slate-50 p-2 rounded">
+                <p className="text-[10px] font-bold text-slate-800 mb-1.5 flex items-center gap-1"><Receipt size={12}/> マルチペイメント遷移確認</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('multi_pay')} className={btnClass('multi_pay', 'sub')}>■ 支払い方法選択画面</button>
+                  <button onClick={() => go('payment_barcode')} className={btnClass('payment_barcode', 'sub')}>↳ A. コンビニ払込 バーコード表示</button>
+                  <button onClick={() => go('wallet_select')} className={btnClass('wallet_select', 'sub')}>↳ B. ウォレット (PayPay) 選択</button>
+                  <button onClick={() => go('paypay_confirm')} className={btnClass('paypay_confirm', 'sub')}> ↳ PayPay 支払い確認</button>
+                  <button onClick={() => go('paypay_complete')} className={btnClass('paypay_complete', 'sub')}> ↳ PayPay 支払い完了</button>
+                  <button onClick={() => go('credit_select')} className={btnClass('credit_select', 'sub')}>↳ C. クレジットカード 選択</button>
+                  <button onClick={() => go('credit_pay_auth')} className={btnClass('credit_pay_auth', 'sub')}> ↳ 登録済クレカ 認証</button>
+                  <button onClick={() => go('payment_credit_input')} className={btnClass('payment_credit_input', 'sub')}> ↳ 新規クレカ 情報入力</button>
+                  <button onClick={() => go('payment_credit_3ds')} className={btnClass('payment_credit_3ds', 'sub')}> ↳ 新規クレカ 3DS認証</button>
+                  <button onClick={() => go('payment_credit_complete')} className={btnClass('payment_credit_complete', 'sub')}> ↳ クレカ 支払い完了</button>
+                </div>
+              </div>
+            </div>
+
+            {/* 第2部：＋DIRECT 配信シナリオ＆マイページ */}
+            <div className="mt-4 pt-4 border-t border-dashed border-gray-300">
+              <div className="bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded mb-3 flex items-center gap-1.5">
+                <TrendingUp size={14} /> 【第2部】＋DIRECT 活用シナリオ
+              </div>
+
+              <div className="mb-4 pl-2 border-l-2 border-slate-400">
+                <p className="text-[11px] font-bold text-slate-700 mb-1.5 flex items-center gap-1"><Wallet size={12}/> 消費者金融</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('cf_mypage_app')} className={btnClass('cf_mypage_app', 'cf')}>1. アプリ代替マイページ (CF版)</button>
+                  <button onClick={() => go('cf_direct_segment')} className={btnClass('cf_direct_segment', 'cf')}>2. 優良顧客向け 増枠案内（セグメント）</button>
+                  <button onClick={() => go('cf_direct_step')} className={btnClass('cf_direct_step', 'cf')}>3. 新規顧客向け 初回返済ガイド（ステップ）</button>
+                </div>
+              </div>
+
+              <div className="mb-4 pl-2 border-l-2 border-amber-400">
+                <p className="text-[11px] font-bold text-amber-700 mb-1.5 flex items-center gap-1"><CreditCard size={12}/> クレジットカード会社</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('cc_mypage_app')} className={btnClass('cc_mypage_app', 'cc')}>4. アプリ代替マイページ (CC版)</button>
+                  <button onClick={() => go('cc_direct_segment')} className={btnClass('cc_direct_segment', 'cc')}>5. 高額請求者向け リボ払い案内（セグメント）</button>
+                  <button onClick={() => go('cc_direct_step')} className={btnClass('cc_direct_step', 'cc')}>6. 入会者向け 公共料金設定（ステップ）</button>
+                </div>
+              </div>
+
+              <div className="mb-4 pl-2 border-l-2 border-blue-400">
+                <p className="text-[11px] font-bold text-blue-700 mb-1.5 flex items-center gap-1"><LineChart size={12}/> 証券会社</p>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => go('direct_mypage_talk')} className={btnClass('direct_mypage_talk', 'direct')}>7. アプリ代替マイページ案内 (トーク)</button>
+                  <button onClick={() => go('direct_mypage_app')} className={btnClass('direct_mypage_app', 'sub')}> ↳ 会員専用マイページ (証券版)</button>
+                  <button onClick={() => go('direct_survey_talk')} className={btnClass('direct_survey_talk', 'direct')}>8. アンケート配信 (属性ヒアリング)</button>
+                  <button onClick={() => go('direct_survey_form')} className={btnClass('direct_survey_form', 'sub')}> ↳ アンケート回答フォーム</button>
+                  <button onClick={() => go('direct_segment')} className={btnClass('direct_segment', 'direct')}>9. NISAセミナー案内 (セグメント)</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* スマホフレーム */}
+          <div className="relative w-full max-w-[390px] h-[844px] bg-white rounded-[45px] shadow-2xl overflow-hidden border-[12px] border-slate-900 flex flex-col">
+            <div className="w-full h-full overflow-y-auto scrollbar-hide bg-gray-50 pb-10">
+              {screens[screen]}
+            </div>
+            <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 w-1/3 h-1.5 bg-gray-300 rounded-full z-50 pointer-events-none" />
+          </div>
+
+        </div>
+      );
+    }
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
